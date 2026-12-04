@@ -24,7 +24,6 @@ module.exports.forgotPw = function (req, res) {
 			}
 		}).then(user => {
 			if (user) {
-				// Send reset link via email happens here
 				req.flash('info', 'Check email for reset link')
 				res.redirect('/login')
 			} else {
