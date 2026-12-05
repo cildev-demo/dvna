@@ -32,14 +32,14 @@
         function appendUsers(users) {
             var table = document.getElementById('users-table'),i=0;
             var j = table.rows.length
-            while(i<=users.length){
+            while(i<users.length){
                 var row = table.insertRow(j);
                 var c_id = row.insertCell(0);
                 var c_name = row.insertCell(1);
                 var c_email = row.insertCell(2);
-                c_id.innerHTML = users[i].id;
-                c_name.innerHTML = users[i].name;
-                c_email.innerHTML = users[i].email;
+                c_id.textContent = users[i].id;
+                c_name.textContent = users[i].name;
+                c_email.textContent = users[i].email;
                 i=i+1;
                 j=j+1;
             }
