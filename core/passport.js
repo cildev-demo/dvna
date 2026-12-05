@@ -2,6 +2,8 @@ var db = require('../models')
 var LocalStrategy = require('passport-local').Strategy
 var bCrypt = require('bcrypt')
 
+var dummyPasswordHash = bCrypt.hashSync('timing-equalizer-placeholder', bCrypt.genSaltSync(10), null)
+
 
 module.exports = function (passport) {
 
@@ -33,19 +35,14 @@ module.exports = function (passport) {
                     'login': username
                 }
             }).then(function (user) {
-                if (!user) {
-                    return done(null, false, req.flash('danger', 'Invalid Credentials'))
-                }
-                if (!isValidPassword(user, password)) {
+                var passwordHash = user ? user.password : dummyPasswordHash
+                var passwordValid = bCrypt.compareSync(password, passwordHash)
+                if (!user || !passwordValid) {
                     return done(null, false, req.flash('danger', 'Invalid Credentials'))
                 }
                 return done(null, user);
             });
         }))
-
-    var isValidPassword = function (user, password) {
-        return bCrypt.compareSync(password, user.password);
-    }
 
     passport.use('signup', new LocalStrategy({
             passReqToCallback: true

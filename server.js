@@ -5,6 +5,7 @@ var session = require('express-session')
 var ejs = require('ejs')
 var morgan = require('morgan')
 const fileUpload = require('express-fileupload');
+var crypto = require('crypto')
 var config = require('./config/server')
 
 //Initialize Express
@@ -21,7 +22,7 @@ app.use(fileUpload());
 
 // Intialize Session
 app.use(session({
-  secret: 'keyboard cat',
+  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: true,
   saveUninitialized: true,
   cookie: { secure: false }

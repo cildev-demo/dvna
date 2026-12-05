@@ -148,10 +148,11 @@ module.exports.modifyProductSubmit = function (req, res) {
 				res.redirect('/app/products')
 			}
 		}).catch(err => {
+			console.log(err)
 			output = {
 				product: product
 			}
-			req.flash('danger',err)
+			req.flash('danger', 'Internal Error')
 			res.render('app/modifyproduct', {
 				output: output
 			})
@@ -170,8 +171,8 @@ module.exports.userEdit = function (req, res) {
 module.exports.userEditSubmit = function (req, res) {
 	db.User.find({
 		where: {
-			'id': req.body.id
-		}		
+			'id': req.user.id
+		}
 	}).then(user =>{
 		if(req.body.password.length>0){
 			if(req.body.password.length>0){
@@ -184,7 +185,7 @@ module.exports.userEditSubmit = function (req, res) {
 						userEmail: req.user.email,
 						userName: req.user.name,
 					})
-					return		
+					return
 				}
 			}else{
 				req.flash('warning', 'Invalid Password')
@@ -201,9 +202,9 @@ module.exports.userEditSubmit = function (req, res) {
 		user.save().then(function () {
 			req.flash('success',"Updated successfully")
 			res.render('app/useredit', {
-				userId: req.body.id,
-				userEmail: req.body.email,
-				userName: req.body.name,
+				userId: user.id,
+				userEmail: user.email,
+				userName: user.name,
 			})
 		})
 	})
@@ -294,10 +295,25 @@ module.exports.calc = function (req, res) {
 }
 
 module.exports.listUsersAPI = function (req, res) {
-	db.User.findAll({}).then(users => {
+	if (!req.user || req.user.role !== 'admin') {
+		res.status(403).json({
+			success: false,
+			message: 'Forbidden'
+		})
+		return
+	}
+	db.User.findAll({
+		attributes: { exclude: ['password'] }
+	}).then(users => {
 		res.status(200).json({
 			success: true,
 			users: users
+		})
+	}).catch(err => {
+		console.log(err)
+		res.status(500).json({
+			success: false,
+			message: 'Internal Error'
 		})
 	})
 }
