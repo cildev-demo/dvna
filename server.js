@@ -6,6 +6,7 @@ var ejs = require('ejs')
 var morgan = require('morgan')
 const fileUpload = require('express-fileupload');
 var crypto = require('crypto')
+var csurf = require('csurf')
 var config = require('./config/server')
 
 //Initialize Express
@@ -34,6 +35,11 @@ app.use(passport.session())
 
 // Initialize express-flash
 app.use(require('express-flash')());
+
+app.use('/app/useredit', csurf(), function (req, res, next) {
+  res.locals.csrfToken = req.csrfToken()
+  next()
+})
 
 // Routing
 app.use('/app',require('./routes/app')())

@@ -22,6 +22,7 @@
             <% } %>
 
             <form id="editUser" name="editUser" action="/app/useredit" method="post">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                 <fieldset>
                     <h3> Update User Information </h3><br>
                     
