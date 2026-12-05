@@ -1,21 +1,40 @@
 var db = require('../models')
 var bCrypt = require('bcrypt')
-const exec = require('child_process').exec;
+var execFile = require('child_process').execFile
+var net = require('net')
 var mathjs = require('mathjs')
 var libxmljs = require("libxmljs");
-var serialize = require("node-serialize")
 const Op = db.Sequelize.Op
 
+function isValidPingAddress(address) {
+	if (typeof address !== 'string' || address.length === 0 || address.length > 253) {
+		return false
+	}
+	if (net.isIP(address)) {
+		return true
+	}
+	return /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.?$/.test(address)
+}
+
 module.exports.userSearch = function (req, res) {
-	var query = "SELECT name,id FROM Users WHERE login='" + req.body.login + "'";
-	db.sequelize.query(query, {
-		model: db.User
+	if (typeof req.body.login !== 'string') {
+		req.flash('warning', 'User not found')
+		res.render('app/usersearch', {
+			output: null
+		})
+		return
+	}
+	db.User.findOne({
+		where: {
+			login: req.body.login
+		},
+		attributes: ['name', 'id']
 	}).then(user => {
-		if (user.length) {
+		if (user) {
 			var output = {
 				user: {
-					name: user[0].name,
-					id: user[0].id
+					name: user.name,
+					id: user.id
 				}
 			}
 			res.render('app/usersearch', {
@@ -36,8 +55,15 @@ module.exports.userSearch = function (req, res) {
 }
 
 module.exports.ping = function (req, res) {
-	exec('ping -c 2 ' + req.body.address, function (err, stdout, stderr) {
-		output = stdout + stderr
+	var address = req.body.address
+	if (!isValidPingAddress(address)) {
+		res.render('app/ping', {
+			output: 'Invalid address'
+		})
+		return
+	}
+	execFile('ping', ['-c', '2', address], function (err, stdout, stderr) {
+		var output = (stdout || '') + (stderr || '')
 		res.render('app/ping', {
 			output: output
 		})
@@ -184,18 +210,82 @@ module.exports.userEditSubmit = function (req, res) {
 }
 
 module.exports.redirect = function (req, res) {
-	if (req.query.url) {
-		res.redirect(req.query.url)
-	} else {
-		res.send('invalid redirect url')
+	var url = req.query.url
+	switch (url) {
+		case '/':
+			res.redirect('/')
+			break
+		case '/learn':
+			res.redirect('/learn')
+			break
+		case '/login':
+			res.redirect('/login')
+			break
+		case '/register':
+			res.redirect('/register')
+			break
+		case '/forgotpw':
+			res.redirect('/forgotpw')
+			break
+		case '/logout':
+			res.redirect('/logout')
+			break
+		case '/app':
+			res.redirect('/app')
+			break
+		case '/app/products':
+			res.redirect('/app/products')
+			break
+		case '/app/usersearch':
+			res.redirect('/app/usersearch')
+			break
+		case '/app/ping':
+			res.redirect('/app/ping')
+			break
+		case '/app/calc':
+			res.redirect('/app/calc')
+			break
+		case '/app/bulkproducts':
+			res.redirect('/app/bulkproducts')
+			break
+		case '/app/bulkproducts?legacy=true':
+			res.redirect('/app/bulkproducts?legacy=true')
+			break
+		case '/app/bulkproducts?legacy=false':
+			res.redirect('/app/bulkproducts?legacy=false')
+			break
+		case '/app/modifyproduct':
+			res.redirect('/app/modifyproduct')
+			break
+		case '/app/useredit':
+			res.redirect('/app/useredit')
+			break
+		case '/app/admin':
+			res.redirect('/app/admin')
+			break
+		case '/app/admin/users':
+			res.redirect('/app/admin/users')
+			break
+		case '/app/admin/usersapi':
+			res.redirect('/app/admin/usersapi')
+			break
+		default:
+			res.send('invalid redirect url')
 	}
 }
 
 module.exports.calc = function (req, res) {
-	if (req.body.eqn) {
-		res.render('app/calc', {
-			output: mathjs.eval(req.body.eqn)
-		})
+	var eqn = req.body.eqn
+	if (typeof eqn === 'string' && eqn.length > 0 && eqn.length <= 100 && /^[0-9+\-*\/%^().\s]+$/.test(eqn)) {
+		try {
+			res.render('app/calc', {
+				output: mathjs.eval(eqn)
+			})
+		} catch (err) {
+			res.render('app/calc', {
+				output: 'Enter a valid math string like (3+3)*2'
+			})
+		}
 	} else {
 		res.render('app/calc', {
 			output: 'Enter a valid math string like (3+3)*2'
@@ -214,8 +304,21 @@ module.exports.listUsersAPI = function (req, res) {
 
 module.exports.bulkProductsLegacy = function (req,res){
 	if(req.files.products){
-		var products = serialize.unserialize(req.files.products.data.toString('utf8'))
+		var products
+		try {
+			products = JSON.parse(req.files.products.data.toString('utf8'))
+		} catch (err) {
+			res.render('app/bulkproducts',{messages:{danger:'Invalid file'},legacy:true})
+			return
+		}
+		if (!Array.isArray(products)) {
+			res.render('app/bulkproducts',{messages:{danger:'Invalid file'},legacy:true})
+			return
+		}
 		products.forEach( function (product) {
+			if (!product || typeof product !== 'object' || Array.isArray(product)) {
+				return
+			}
 			var newProduct = new db.Product()
 			newProduct.name = product.name
 			newProduct.code = product.code
@@ -230,8 +333,20 @@ module.exports.bulkProductsLegacy = function (req,res){
 }
 
 module.exports.bulkProducts =  function(req, res) {
-	if (req.files.products && req.files.products.mimetype=='text/xml'){
-		var products = libxmljs.parseXmlString(req.files.products.data.toString('utf8'), {noent:true,noblanks:true})
+	var file = req.files.products
+	if (file && file.mimetype=='text/xml'){
+		var xml = file.data.toString('utf8')
+		if (/<!DOCTYPE/i.test(xml)) {
+			res.render('app/bulkproducts',{messages:{danger:'Invalid file'},legacy:false})
+			return
+		}
+		var products
+		try {
+			products = libxmljs.parseXmlString(xml, {noent:false,noblanks:true})
+		} catch (err) {
+			res.render('app/bulkproducts',{messages:{danger:'Invalid file'},legacy:false})
+			return
+		}
 		products.root().childNodes().forEach( product => {
 			var newProduct = new db.Product()
 			newProduct.name = product.childNodes()[0].text()
